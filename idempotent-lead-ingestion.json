@@ -1,0 +1,181 @@
+{
+  "name": "My workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "lead-ingestion",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        -640,
+        -208
+      ],
+      "id": "36805363-dd17-4208-85ab-bd6f272976fc",
+      "name": "Webhook",
+      "webhookId": "e4992a8a-8ce6-4bf7-aeb3-508e0e6cae90"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Robustly grab the external_id (handles both nested and flat body structures)\nconst body = $input.first().json.body || $input.first().json;\nconst externalId = body.external_id;\n\n// Simulated database of already-processed leads\nconst mockDatabase = {\n  \"LEAD-999\": { id: 1, name: \"John Doe\", status: \"processed\" },\n  \"LEAD-555\": { id: 2, name: \"Jane Smith\", status: \"processed\" }\n};\n\n// THE CORE LOGIC: Check if this lead was already seen\nconst isDuplicate = mockDatabase[externalId] !== undefined;\n\nreturn [{\n  json: {\n    external_id: externalId,\n    name: body.name,\n    company: body.company,\n    exists: isDuplicate,\n    existing_record: mockDatabase[externalId] || null\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -416,
+        -208
+      ],
+      "id": "78efcc23-0094-4c3b-b9e0-9e1f5910f221",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "792de0c8-0064-4e27-9615-6d998d0f1afd",
+              "leftValue": "={{ $json.exists }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        -192,
+        -208
+      ],
+      "id": "04fe9299-3683-4469-b64a-88c6d5384f7b",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\n  \"status\": \"skipped\",\n  \"message\": \"Duplicate detected. Idempotency preserved.\"\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        160,
+        -224
+      ],
+      "id": "0d45cb01-e76a-4495-a0f9-40326af35add",
+      "name": "Respond to Webhook"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://httpbin.org/status/500",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        160,
+        0
+      ],
+      "id": "0c06e718-0507-4df3-8ae5-35af17b17bb8",
+      "name": "HTTP Request",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"status\": \"success\", \"message\": \"New lead processed.\"}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        416,
+        0
+      ],
+      "id": "19a83721-9f92-428f-9392-d38f53cfaac4",
+      "name": "Respond to Webhook1"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "cedada4e-732e-4c78-877f-dca6a889cb98",
+  "meta": {
+    "instanceId": "c257cde1978138b076de64b39bf6bc3d41afd971911921fd46237684dddcbe57"
+  },
+  "nodeGroups": [],
+  "id": "vQQgTrI69nvUMV9v",
+  "tags": []
+}
